@@ -1,0 +1,28 @@
+{
+  "name": "tianjin-travel-planner",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "prepare": "node scripts/prepare.cjs",
+    "dev": "npm run prepare && vite --host 127.0.0.1",
+    "build": "npm run prepare && vite build && node scripts/check-build.mjs",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "format": "prettier --write index.html src/*.js src/styles.css src/data scripts tests vite.config.js",
+    "format:check": "prettier --check index.html src/*.js src/styles.css src/data scripts tests vite.config.js"
+  },
+  "dependencies": {
+    "coordtransform": "2.1.2"
+  },
+  "devDependencies": {
+    "vite": "^7.3.1",
+    "vite-plugin-singlefile": "^2.3.0",
+    "pngjs": "7.0.0",
+    "playwright-core": "^1.58.0",
+    "prettier": "^3.8.1"
+  }
+}

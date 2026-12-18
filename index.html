@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>天津圣诞 · 两个人的散步地图</title>
+  </head>
+  <body>
+    <header>
+      <div><b>天津 · 圣诞散步地图</b><span>2026　12.24 — 12.26</span></div>
+      <div class="row">
+        <button id="listButton">全部点位</button
+        ><button data-do="hotel">住宿比较</button
+        ><button id="guide">行前清单</button>
+      </div>
+    </header>
+    <nav></nav>
+    <main>
+      <div id="map">
+        <div id="scene">
+          <img
+            id="overviewMap"
+            alt=""
+            aria-hidden="true"
+            src="/src/assets/overview.png"
+          /><img
+            class="basemap"
+            src="/src/generated/basemap.png"
+            alt="天津市中心街道底图"
+          /><svg
+            id="track"
+            viewBox="0 0 2816 2560"
+            width="2816"
+            height="2560"
+          ></svg
+          ><svg id="measureLayer" aria-hidden="true">
+            <polyline id="measurePath" fill="none" />
+          </svg>
+        </div>
+        <svg id="wires"></svg>
+        <div id="pins"></div>
+        <div id="toast"></div>
+        <div class="tools">
+          <button aria-label="放大" data-do="plus">+</button
+          ><button aria-label="缩小" data-do="minus">−</button
+          ><button data-do="fit">路线</button><button data-do="all">全图</button
+          ><button data-do="measure" aria-pressed="false">测距</button>
+        </div>
+        <div id="measureCard" hidden>
+          <div class="measureHead">
+            <b>路网测距</b>
+            <div role="group" aria-label="测距方式">
+              <button data-measure-mode="foot" aria-pressed="true">步行</button
+              ><button data-measure-mode="car" aria-pressed="false">
+                驾车
+              </button>
+            </div>
+          </div>
+          <p id="measureStatus" role="status"></p>
+          <button class="pill" data-do="resetMeasure">清除</button>
+          <button class="pill" data-do="measure">退出</button>
+          <a id="measureExternal" target="_blank" rel="noopener" hidden
+            >在 OSM 查步行 ↗</a
+          >
+        </div>
+        <div class="legend"></div>
+        <div class="credit">
+          城区高德 · 概览与路网 ©
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noopener"
+            >OSM 贡献者</a
+          >
+          ·
+          <a
+            href="https://www.openstreetmap.org/fixthemap"
+            target="_blank"
+            rel="noopener"
+            >纠错</a
+          >　北 ↑
+        </div>
+      </div>
+      <aside></aside>
+    </main>
+    <div id="prep" hidden></div>
+    <dialog aria-labelledby="photoName">
+      <div class="toolbar">
+        <b id="photoName"></b><span id="count"></span
+        ><button aria-label="关闭预览" data-do="close">×</button>
+      </div>
+      <div class="stage">
+        <button aria-label="上一张" data-do="prev">‹</button
+        ><img alt="" /><button aria-label="下一张" data-do="next">›</button>
+      </div>
+      <div id="caption"></div>
+      <div id="strip"></div>
+    </dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
