@@ -18,6 +18,28 @@ npm run preview   # 用 HTTP 预览构建结果
 
 最终只需复制 **`dist/index.html`**，可直接用现代浏览器打开，无需一起复制任何目录。图片、底图、字体、CSS、JavaScript 和行程数据全部内嵌；当前文件约 46 MiB，主要来自原有照片与离线地图，不是框架代码。
 
+## 在线访问与离线下载
+
+- 在线站点：**https://rubysakura.github.io/travel-planner/**
+- 下载页面：**https://github.com/RubySakura/travel-planner/releases/latest**
+- 最新 HTML 直链：**https://github.com/RubySakura/travel-planner/releases/latest/download/travel-planner.html**
+
+`.github/workflows/publish.yml` 在 GitHub Actions 中安装依赖、检查格式、执行全部测试并构建，成功后才发布：
+
+- 推送到 `main`：自动更新 GitHub Pages；也可以在 Actions 中手动运行。
+- 推送 `v*` 版本标签：创建 GitHub Release，上传 `travel-planner.html` 离线附件。已存在的同名版本重跑时只更新附件。
+- Pages 展示 `main` 最新内容；Release 保留对应标签的版本，两者不一定相同。
+- 仓库 Settings → Pages 的 Source 必须为 **GitHub Actions**。构建文件仍不提交到源码仓库。
+
+发布新版本示例（先提交并推送需要发布的代码）：
+
+```sh
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+站点和下载文件公开可访问，请勿放入敏感行程或个人信息。单 HTML 约 46 MiB，首次在线加载或下载可能较慢；离线文件需用支持 JavaScript 的浏览器打开。
+
 ## 目录
 
 ```text
