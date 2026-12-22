@@ -1,6 +1,6 @@
 import "./styles.css";
 import dataset from "./generated/dataset.json";
-import projection from "./projection.js";
+import projection, { atlas } from "./projection.js";
 import coordtransform from "coordtransform";
 
 // 地图、侧栏与住宿视图共享状态，保留同一模块避免改变交互时序。
@@ -10,29 +10,25 @@ for (const o of places) list[o.i] = o;
 const project = projection;
 const $ = (s) => document.querySelector(s),
   map = $("#map"),
+  basemap = $(".basemap"),
   panel = $("aside"),
   modal = $("dialog"),
   mobile = () => innerWidth <= 880,
   order = [0, 1, 2],
-  types = ["拍照", "餐厅", "咖啡", "街区", "住宿", "早餐", "火车站"],
-  colors = [
-    "#346280",
-    "#a35b25",
-    "#865477",
-    "#2c7163",
-    "#4e4c86",
-    "#99511a",
-    "#315d72",
-  ],
+  types = ["拍照", "餐厅", "咖啡", "街区", "住宿", "火车站"],
+  colors = ["#346280", "#a35b25", "#865477", "#2c7163", "#4e4c86", "#315d72"],
   icons = [
     "M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
     "M4 3v6q3 4 6 0V3M7 3v18M18 21V3q-5 4-4 11h4",
     "M3 7h14v7q0 4-7 4t-7-4zM17 8h2a3 3 0 0 1 0 6h-2M3 21h15M7 2v2m5-2v2",
     "M2 21h20M4 20V9l8-6 8 6v11M9 20v-7h6v7M12 7v2",
     "M3 20V5M3 16h18v4M3 10h5v6M9 16v-6h9q3 0 3 3v3",
-    "M3 19h18M5 15h14M8 15a4 4 0 0 1 8 0M12 4v3M5 7l2 2M19 7l-2 2",
     "M6 17V6q0-3 6-3t6 3v11H6z M6 10h12 M9 14h.1 M15 14h.1 M9 17l-3 4 M15 17l3 4",
   ];
+Object.assign(basemap.style, {
+  left: `${atlas.left}px`,
+  top: `${atlas.top}px`,
+});
 const icon = (i) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="--ink:${colors[i]}" aria-hidden="true"><path d="${icons[i]}"/></svg>`;
 let route = 0,
@@ -86,7 +82,7 @@ function filterType(t) {
   syncFilters();
   if (selected >= 0 && filters.size && !filters.has(list[selected].type))
     overview();
-  if ((t === 5 || t === 6) && filters.size === 1 && filters.has(t)) fit(true);
+  if (t === 5 && filters.size === 1 && filters.has(t)) fit(true);
   else paint();
 }
 syncFilters();
@@ -132,8 +128,7 @@ function fitPoints(ps, dy = 30, top = 0) {
 }
 function fit(all = false) {
   full = all;
-  const isolated =
-    all && filters.size === 1 && [5, 6].some((i) => filters.has(i));
+  const isolated = all && filters.size === 1 && filters.has(5);
   const ps = all
     ? places.filter((o) => !isolated || filters.has(o.type)).map((o) => o.p)
     : visibleLines().flatMap((n) =>
@@ -146,17 +141,20 @@ function paint() {
   frame = requestAnimationFrame(render);
 }
 function render() {
-  const level =
-    !filters.has(5) && (zoom < 0.085 || (full && zoom < 0.13))
-      ? "region"
-      : "detail";
-  if (map.dataset.mapLevel !== level) map.dataset.mapLevel = level;
   let W = map.clientWidth,
     H = map.clientHeight;
   const compact = zoom < 0.32 && !filters.size;
   map.classList.toggle("compact", compact);
-  cx = Math.min(3200, Math.max(-6800, cx));
-  cy = Math.min(6200, Math.max(-2000, cy));
+  const halfW = Math.min(W / zoom, atlas.width) / 2,
+    halfH = Math.min(H / zoom, atlas.height) / 2;
+  cx = Math.min(
+    atlas.left + atlas.width - halfW,
+    Math.max(atlas.left + halfW, cx),
+  );
+  cy = Math.min(
+    atlas.top + atlas.height - halfH,
+    Math.max(atlas.top + halfH, cy),
+  );
   let dx = W / 2 - cx * zoom,
     dy = H / 2 - cy * zoom;
   document.querySelectorAll("#track polyline").forEach((el) => {
@@ -235,7 +233,7 @@ function render() {
     boxes.push([X, Y, o]);
   }
   let keys =
-    filters.size === 1 && filters.has(6)
+    filters.size === 1 && filters.has(5)
       ? { tags: "", links: "" }
       : routeTags(dx, dy, W, H, used, clash);
   dots += keys.tags;
@@ -295,6 +293,8 @@ const highlights = {
   16: "重点 · 河岸回望",
 };
 function practical(o) {
+  if (o.food)
+    return `<div class=field><h3>点单建议</h3><p>${o.good}</p><p><b>到店留意　</b>${o.bad}</p><h3>口碑与来源</h3><p>${o.food.sources.map(([label, url]) => `<a target=_blank rel=noopener href="${url}">${label} ↗</a>`).join("<br>")}</p><small>各平台口径不同，以上为查阅时的记录；营业及等位以门店为准。</small></div>`;
   const [intro, shot, xmas, best, fee, book, hours] = o.guide;
   return (
     "<div class=field><h3>亮点</h3>" +
@@ -324,7 +324,12 @@ function overview() {
   if (route < 0) return three();
   let a = r();
   show(
-    `<div class=tag>${a.label}　/　步行 ${a.km} km</div><h2>${themes[route]}</h2><p>${advice[route]}</p><div class=note>${a.start}</div>${a.stops.map((i, k) => row(list[i], a.times[k], highlights[i] + "　" + (k ? "+" + a.legs[k - 1] + " m" : "起点"))).join("")}<p>${a.end}</p><h3>按需加选</h3>${meals[route].map((i) => chip(i)).join("")}<p class=muted>${["晚餐二选一。提前到可先逛棠礼；更爱白色庭院可用树懒替换翰菩。豆猫只在确认场次后考虑，别误了黄昏。", "11:30 左右在辽宁路吃点热的，晚餐留在恒隆。", "午饭留在意风区。车票早就停在世纪钟，不用再过河。"][route]}</p>${act("all", "显示全部图钉")}${act("hotel", "比较住宿")}`,
+    `<div class=tag>${a.label}　/　步行 ${a.km} km</div><h2>${themes[route]}</h2><p>${advice[route]}</p><div class=note>${a.start}</div>${a.stops.map((i, k) => row(list[i], a.times[k], highlights[i] + "　" + (k ? "+" + a.legs[k - 1] + " m" : "起点"))).join("")}<p>${a.end}</p><h3>按需加选</h3>${meals[route].map((i) => chip(i)).join("")}<h3>美食备选</h3><div class=row>${places
+      .filter((o) => o.food?.day === route)
+      .map((o) => chip(o.i))
+      .join(
+        "",
+      )}</div><p class=muted>${["想调整午晚餐，可以从美食备选里挑一家。提前到可先逛棠礼；更爱白色庭院可用树懒替换翰菩。豆猫只在确认场次后考虑，别误了黄昏。", "想吃火锅就在西开教堂附近，海鲜放在瓷房子后，恒隆适合就地吃晚餐。", "午饭可以留在意风区；返程宽松才考虑过桥去津湾吃。车票早就停在世纪钟，不用再过河。"][route]}</p>${act("all", "显示全部图钉")}${act("hotel", "比较住宿")}`,
   );
 }
 function directions() {
@@ -521,15 +526,9 @@ function routeTags(dx, dy, W, H, used, clash) {
   return { tags, links };
 }
 const prep = $("#prep"),
-  hotelGroups = [
-    [36, 22, 19, 17, 21, 20],
-    [35, 29, 30, 31],
-  ],
-  lodgings = hotelGroups.flat().map((i) => list[i]),
-  hotelNames = ["舒适与预算", "五星档"],
-  hotelPrices = { 17: "400–550", 19: "450–600" };
-const hotelNo = (i) => hotelGroups.flat().indexOf(i) + 1;
-let room = 36;
+  lodgings = places.filter((o) => o.type === 4).reverse();
+const hotelNo = (i) => lodgings.findIndex((o) => o.i === i) + 1;
+let room = lodgings[0].i;
 function tubLabel(o) {
   return (
     '<span class="tb ' +
@@ -567,16 +566,14 @@ function tubCard(o) {
 }
 function setupPrep() {
   prep.innerHTML = `<div class=prepbar><button data-prep=rooms>住宿比较</button><button data-prep=todo>行前清单</button><button data-prep=exit>返回地图 →</button></div>
- <div class=paper><section id=rooms><small>WHERE TO STAY　/　五大道 · 滨江道 · 海河两岸</small><h2>两晚住哪里？先选房型，再比回程</h2>
- <p><b>12 月 24 日 · 暂定贵州路白玉兰</b><br><b>12 月 25 日 · 暂定五大道希尔顿欢朋</b>；如果第二晚更想泡澡、看河景，可比较海河东岸的万达文华。<br><button class=pill data-do=breakfast>在地图上看早餐 →</button><br><b>浴缸按所列房型判断：</b>绿色为平台明确标注，金色为配图可见但需确认，灰色为未确认，按淋浴房考虑。面积指客房，非浴缸尺寸。</p>
- <div class=hotelTabs>${hotelNames.map((name, k) => `<button data-tier="${k}">${name} · ${hotelGroups[k].length}</button>`).join("")}</div>
- <div class=staygrid><div><div class=roommap><img alt="天津酒店分布 · 高德地图">${lodgings.map((o) => `<button data-room=${o.i} style="left:calc(${(o.p[0] - 100) / 25.8}% + ${o.i === 31 ? 13 : o.i === 21 || o.i === 29 ? -13 : 0}px);top:${(o.p[1] - 540) / 19.6}%" aria-label="定位${o.name}">${hotelNo(o.i)}</button>`).join("")}${[1, 8, 9, 12].map((i) => `<span style="left:${(list[i].p[0] - 100) / 25.8}%;top:${(list[i].p[1] - 540) / 19.6}%">${list[i].name}</span>`).join("")}<small>高德地图 · 北向上</small></div><div class=roomhead><span>回酒店 · 步行约</span><span>12Stay</span><span>恒隆</span></div>${lodgings.map((o) => `<button class=roomrow data-room=${o.i}><b>${hotelNo(o.i)}　${o.name}<small>${o.roomType}</small>${tubLabel(o)}</b><span>${o.walk[1]} 分</span><span>${o.walk[3]} 分</span></button>`).join("")}<small>按步行路网估算，酒店入口与临时管制会影响实际时间。相邻图钉略错开。切换组别查看其他酒店，行程地图保留全部 ${lodgings.length} 家。</small><div class=note><b>先核对，再付款</b><p>五星档含挂牌五星及平台五钻；四钻为携程等级。房价栏为每晚含税心理价位，非圣诞报价。实际比较 12 月 24–26 日两人两晚同早餐、同退改条件的总价。</p></div></div><div id=feature></div></div>
- <details><summary>筛选依据与装修提醒</summary>优先有窗、两人能放开行李、住客反馈较好的房型。点位和房型图取自携程，面积交叉参考 Trip.com、永安旅遊。审核时看到君隆威斯汀的翻新提示覆盖 12 月 24–26 日，涉及部分客房和公共区域；即使位置方便，也先不列入。清洁、异味、噪音等是个别评价线索，不代表每间房。</details></section>
- <section id=todo><small>BEFORE YOU GO　/　12 月 24 — 26 日</small><h2>从订房到返程</h2><p>平安夜在五大道看洋楼和街灯，圣诞节逛滨江道，周六的意风区与海河可整天取消。先决定住一晚还是两晚，再确认返程车站。</p>
+ <div class=paper><section id=rooms><small>WHERE TO STAY　/　五大道</small><h2>首晚住白玉兰，第二晚待定</h2>
+ <p><b>12 月 24 日 · 已订贵州路白玉兰</b><br><b>12 月 25 日 · 续住白玉兰或换住五大道希尔顿欢朋</b><br><button class=pill data-do=breakfast>在地图上看白玉兰附近早餐 →</button><br>浴缸按所列房型判断，不代表实际预订的房型。</p>
+ <div class=staygrid><div><div class=roommap><img alt="天津酒店分布 · 高德地图">${lodgings.map((o) => `<button data-room=${o.i} style="left:${(o.p[0] - 100) / 25.8}%;top:${(o.p[1] - 540) / 19.6}%" aria-label="定位${o.name}">${hotelNo(o.i)}</button>`).join("")}${[1, 8, 9, 12].map((i) => `<span style="left:${(list[i].p[0] - 100) / 25.8}%;top:${(list[i].p[1] - 540) / 19.6}%">${list[i].name}</span>`).join("")}<small>高德地图 · 北向上</small></div><div class=roomhead><span>回酒店 · 步行约</span><span>12Stay</span><span>恒隆</span></div>${lodgings.map((o) => `<button class=roomrow data-room=${o.i}><b>${hotelNo(o.i)}　${o.name}<small>${o.roomType}</small>${tubLabel(o)}</b><span>${o.walk[1]} 分</span><span>${o.walk[3]} 分</span></button>`).join("")}<small>按步行路网估算，酒店入口与临时管制会影响实际时间。</small></div><div id=feature></div></div></section>
+ <section id=todo><small>BEFORE YOU GO　/　12 月 24 — 26 日</small><h2>从入住到返程</h2><p>平安夜在五大道看洋楼和街灯，圣诞节逛滨江道，周六的意风区与海河可整天取消。往返均为天津站；确认第二晚是否换店和行李寄存安排。</p>
  <div class=checkgrid>${[
    [
      "现在 · 先锁定时间",
-     "挑一间可取消的房，比较两晚含税价、早餐和押金。确认 13:00 前能否寄存。",
+     "确认白玉兰 24 日 13:00 前能否寄存；若 25 日换住欢朋，提前问两家酒店怎么寄存行李。",
      "预订 24 日约 18:00 的晚餐。起士林看老字号西餐，香溢适合正式约会；问是否只售套餐、是否另收服务费。",
    ],
    [
@@ -587,12 +584,12 @@ function setupPrep() {
    [
      "12 月 23 日 · 打包与交通",
      "查天气、风力与临时交通管制。带薄手套、暖手贴、充电宝和能走路的鞋。",
-     "保存酒店入口和寄存凭证，核对天津站、天津西站等实际车站。若 24 日 15:30 才到，直接去安里甘。",
+     "保存酒店入口和寄存凭证，确认天津站的到发时间和进站口。若 24 日 15:30 才到，直接去安里甘。",
    ],
    [
      "离店当天 · 留出取箱时间",
      "从发车时间倒推：回酒店车程＋取箱 15 分钟＋到车站车程＋进站 45 分钟＋堵车余量。",
-     "只住一晚就在 25 日早上退房寄存；周六若从天津站走，赶时间可在世纪钟结束，不用过桥。",
+     "26 日从最后入住的酒店取箱去天津站；赶时间就把世纪钟作为最后一站，不必过解放桥。",
    ],
  ]
    .map(
@@ -603,22 +600,22 @@ function setupPrep() {
  <div class=note><h3>两人预算示例</h3>住两晚加周六半天，餐饮和交通按两人约 1,000 元预留，再加酒店实际总价。若每晚 600 元，合计约 2,200 元；每晚 1,300 元则约 3,600 元。另计往返车票、门票和节日套餐溢价。</div>
  <h3>订前给酒店打个电话</h3>“两位成人，24 日中午到。这个房型是朝室外的真窗吗？能否安排无烟、远离电梯、无明显异味的房间？暖气能调温吗？指定房型有独立浴缸吗？热水和排水是否正常，入住前能否重点清洁浴缸？观景浴室有隐私帘吗？当天有施工吗？13 点前能否寄存两只箱子？”
  <p><small>路线采用高德底图与 OSRM 步行路网。现场开放和管制优先。<a href="https://www.openstreetmap.org/copyright">OSM 许可</a></small></p></section></div>`;
-  $(".roommap img").src = $(".basemap").src;
+  const roomMap = $(".roommap img");
+  roomMap.src = basemap.src;
+  Object.assign(roomMap.style, {
+    width: `${atlas.width / 25.8}%`,
+    left: `${(atlas.left - 100) / 25.8}%`,
+    top: `${(atlas.top - 540) / 19.6}%`,
+  });
 }
 function focusRoom(id) {
   room = id;
-  const o = list[id],
-    tier = hotelGroups.findIndex((g) => g.includes(id)),
-    price = o.price || hotelPrices[id];
-  prep
-    .querySelectorAll("[data-tier]")
-    .forEach((b) => b.setAttribute("aria-pressed", +b.dataset.tier === tier));
+  const o = list[id];
   prep.querySelectorAll("[data-room]").forEach((b) => {
-    b.hidden = !hotelGroups[tier].includes(+b.dataset.room);
     b.setAttribute("aria-pressed", +b.dataset.room === id);
   });
   $("#feature").innerHTML =
-    `<small>${hotelNo(id)}　/　${hotelNames[tier]} · ${o.tag}</small><h3>${o.title}</h3><p>${o.addr}</p>${tubCard(o)}<button class=locate data-locate=${id}>在行程地图上查看 →</button> <button class=pill data-prep=rooms>返回对比表 ↑</button>${gallery(o)}<div class=gold>${price ? "¥" + price : "待查指定日期房价"}${price ? " / 晚 · 比价参考，非报价" : ""}</div><div class=note><b>${o.roomType}</b><br>步行约 · 民园 ${o.walk[0]} 分钟　西开 ${o.walk[2]} 分钟<br>12Stay ${o.walk[1]} 分钟　恒隆 ${o.walk[3]} 分钟　起士林 ${o.walk[4]} 分钟</div><p>${o.guide[0]}</p><div class=gold>${o.guide[6]}</div><p><b>住在这里</b>　${o.good}</p><p><b>订前留意</b>　${o.bad}</p><a href="${o.url}" target=_blank rel=noopener>查看房型、当日价格与退改条款 ↗</a>`;
+    `<small>${hotelNo(id)}　/　${o.tag}</small><h3>${o.title}</h3><p>${o.addr}</p>${tubCard(o)}<button class=locate data-locate=${id}>在行程地图上查看 →</button> <button class=pill data-prep=rooms>返回对比表 ↑</button>${gallery(o)}<div class=note><b>${o.roomType}</b><br>步行约 · 民园 ${o.walk[0]} 分钟　西开 ${o.walk[2]} 分钟<br>12Stay ${o.walk[1]} 分钟　恒隆 ${o.walk[3]} 分钟　起士林 ${o.walk[4]} 分钟</div><p>${o.guide[0]}</p><div class=gold>${o.guide[6]}</div><p><b>住在这里</b>　${o.good}</p><p><b>订前留意</b>　${o.bad}</p><a href="${o.url}" target=_blank rel=noopener>查看房型、当日价格与退改条款 ↗</a>`;
 }
 function closePrep() {
   prep.hidden = true;
@@ -647,9 +644,7 @@ prep.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   const d = b.dataset;
-  if (d.tier != null) {
-    focusRoom(hotelGroups[+d.tier][0]);
-  } else if (d.prep) {
+  if (d.prep) {
     if (d.prep === "exit") closePrep();
     else prepare(d.prep);
   } else if (d.room) {
@@ -668,9 +663,14 @@ prep.addEventListener("click", (e) => {
 
 function amapFromHere(o) {
   // Keep the existing place lookup for reference pins that do not identify a reliable arrival point.
-  if (o.breakfast?.approximate || [2, 27, 38, 47].includes(o.i)) return "";
+  if (o.breakfast?.approximate || [2, 27].includes(o.i)) return "";
   const to = encodeURIComponent([...o.coord, o.title].join(","));
   return `<p><a class="pill amap-start" href="https://uri.amap.com/navigation?to=${to}&mode=walk&callnative=1&src=tianjin-guide" target=_blank rel=noopener>从我这里导航 ↗</a> <small>高德 · 默认步行</small></p>`;
+}
+function menuDetails(o) {
+  return o.menu
+    ? `<div class="field menu"><h3>${[26, 27].includes(o.i) ? "吃什么" : "招牌菜与推荐"}</h3><dl>${o.menu.map(([name, detail]) => `<dt>${name}</dt><dd>${detail}</dd>`).join("")}</dl><small>菜品以门店当日菜单为准。</small></div>`
+    : "";
 }
 function breakfastDetails(o) {
   const b = o.breakfast,
@@ -701,10 +701,10 @@ function select(i) {
       "&city=天津"
     : "marker?position=" + o.coord + "&name=" + encodeURIComponent(o.title);
   show(
-    `<div class=row>${act("back", "← 路线建议")}${o.type === 4 ? act("hotel", "住宿比较") : act(back ? "last" : "index", "点位清单")}</div><h2>${o.title}</h2><span class=tag>${types[o.type]}　·　${highlights[i] || o.tag}</span>${o.type === 4 ? tubCard(o) : ""}<p>${o.guide[0]}</p>${amapFromHere(o)}${
+    `<div class=row>${act("back", "← 路线建议")}${o.type === 4 ? act("hotel", "住宿比较") : act(back ? "last" : "index", "点位清单")}</div><h2>${o.title}</h2><span class=tag>${types[o.type]}　·　${highlights[i] || o.tag}</span>${o.type === 4 ? tubCard(o) : ""}<p>${o.guide[0]}</p>${amapFromHere(o)}${o.menu ? gallery(o) + menuDetails(o) : ""}${
       o.breakfast
         ? breakfastDetails(o)
-        : o.type === 6
+        : o.type === 5
           ? `<div class=note>${o.addr}</div><p><a target=_blank rel=noopener href="${o.url}">在高德查看车站 ↗</a></p>${act("zoomStation", "放大车站周边")}`
           : `<div class=note>${
               o.type === 4
@@ -726,15 +726,10 @@ function select(i) {
                       )
                       .join("<br>")
                   : `本线未安排 · 离${list[near[0]].name}直线约 ${Math.max(50, Math.round(near[1] / 50) * 50)} 米，不是步行距离`
-            }</div>${gallery(o)}${practical(o)}<p>${o.addr}<br><a target=_blank href="https://uri.amap.com/${dest}" rel=noopener>在高德查看 ↗</a></p>`
+            }</div>${o.menu ? "" : gallery(o)}${practical(o)}<p>${o.addr}<br><a target=_blank href="https://uri.amap.com/${dest}" rel=noopener>在高德查看 ↗</a></p>`
     }${matches.length ? "<h3>经过这里的路线</h3>" + matches.map(routeBtn).join("") : ""}${o.type === 4 ? act("hotel", "比较全部住宿") : ""}`,
   );
-  if (
-    (o.type === 5 || o.type === 6) &&
-    filters.size === 1 &&
-    filters.has(o.type)
-  )
-    fit(true);
+  if (o.type === 5 && filters.size === 1 && filters.has(5)) fit(true);
   else if (
     back ||
     Math.abs(pos[0] - cx) * zoom > map.clientWidth / 2 - 35 ||
@@ -746,29 +741,23 @@ function select(i) {
   }
   paint();
 }
-function index(cat = -1) {
+function index(cat = -1, query = "") {
   mode = "index";
   category = cat;
   selected = -1;
   show(
     `<div class=row><h3>全部 ${places.length} 个点位</h3>${act("back", "路线建议")}</div><input aria-label="搜索地点" placeholder="搜店名、地名、地址"><p>${["全部", ...types].map((n, k) => `<button data-cat=${k - 1} class=pill>${category === k - 1 ? "✓ " : ""}${n}</button>`).join("")}</p><div id=results></div>`,
   );
-  const entries =
-    cat === 5
-      ? places.toSorted(
-          (a, b) =>
-            (a.breakfast?.meters ?? Infinity) -
-            (b.breakfast?.meters ?? Infinity),
-        )
-      : places;
+  const input = $("input");
+  input.value = query;
   let search = () => {
-    let q = $("input").value.trim().toLowerCase();
+    let q = input.value.trim().toLowerCase();
     $("#results").innerHTML =
-      entries
+      places
         .filter(
           (o) =>
             (cat < 0 || o.type === cat) &&
-            (o.title + o.name + o.addr).toLowerCase().includes(q),
+            (o.title + o.name + o.addr + o.tag).toLowerCase().includes(q),
         )
         .map((o) =>
           row(
@@ -781,7 +770,7 @@ function index(cat = -1) {
         )
         .join("") || "没有匹配点位。";
   };
-  $("input").oninput = search;
+  input.oninput = search;
   search();
 }
 function guide() {
@@ -802,7 +791,12 @@ function gallery(o) {
 }
 function zoomAt(f, x = map.clientWidth / 2, y = map.clientHeight / 2) {
   full = false;
-  let z = Math.max(0.025, Math.min(3.2, zoom * f));
+  const min = Math.min(
+    zoom,
+    map.clientWidth / atlas.width,
+    map.clientHeight / atlas.height,
+  );
+  let z = Math.max(min, Math.min(3.2, zoom * f));
   cx += (x - map.clientWidth / 2) * (1 / zoom - 1 / z);
   cy += (y - map.clientHeight / 2) * (1 / zoom - 1 / z);
   zoom = z;
@@ -1001,7 +995,7 @@ async function requestMeasurement(a, b, mode) {
 const actions = {
   zoomStation: () => {
     const station = list[selected];
-    if (station?.type === 6) {
+    if (station?.type === 5) {
       [cx, cy] = station.p;
       zoom = 0.72;
       full = false;
@@ -1013,8 +1007,10 @@ const actions = {
   breakfast: () => {
     closePrep();
     filters.clear();
-    filterType(5);
-    index(5);
+    filterType(1);
+    index(1, "早餐 · 从白玉兰");
+    full = false;
+    fitPoints(places.filter((o) => o.breakfast?.hotel === 36).map((o) => o.p));
   },
   plus: () => zoomAt(1.4),
   minus: () => zoomAt(1 / 1.4),

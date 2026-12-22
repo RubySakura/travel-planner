@@ -14,28 +14,28 @@ const f = require("fs"),
 const path = require("node:path");
 const asset = (n) => path.join(__dirname, "../src/assets", n);
 f.mkdirSync(path.join(__dirname, "../src/generated"), { recursive: true });
-let base = new P({ width: 2816, height: 2560 });
-for (let n of Object.keys({
-  ...require("../src/assets/big.json"),
-  ...require("../src/assets/east.json"),
-})) {
-  let [x, y] = n.split("_").map(parseFloat);
-  P.bitblt(
-    P.sync.read(f.readFileSync(asset(n))),
-    base,
-    0,
-    0,
-    256,
-    256,
-    (x - 54101) * 256,
-    (y - 25013) * 256,
-  );
+const { default: proj, atlas } = require("../src/projection.js");
+const { width, height, tileSize, tileX, tileY } = atlas;
+const base = new P({ width, height });
+for (let x = 0; x < width; x += tileSize) {
+  for (let y = 0; y < height; y += tileSize) {
+    const tile = `${tileX + x / tileSize}_${tileY + y / tileSize}.png`;
+    P.bitblt(
+      P.sync.read(f.readFileSync(asset(tile))),
+      base,
+      0,
+      0,
+      tileSize,
+      tileSize,
+      x,
+      y,
+    );
+  }
 }
-const proj = require("../src/projection.js").default;
 const { extra, sight, links } = require("../src/data/photos.cjs");
 let list = [],
   images = {};
-const omittedHotels = new Set([18, 32, 33, 34]);
+const tripHotels = new Set([22, 36]);
 function add(
   i,
   name,
@@ -134,7 +134,7 @@ const bd = require("../src/assets/sleep.json"),
   walking = require("../src/assets/walk.json"),
   sequence = [2, 1, 3, 0, 4, 5];
 stays.forEach(([n, t, a, p, d, g, b, u], k) => {
-  if (omittedHotels.has(17 + k)) return;
+  if (!tripHotels.has(17 + k)) return;
   const j = sequence[k];
   add(
     17 + k,
@@ -297,9 +297,9 @@ add(
 );
 add(
   28,
-  "音乐厅",
+  "小白楼·音乐厅",
   0,
-  "天津音乐厅",
+  "小白楼 · 天津音乐厅",
   "新增 · 顺路看外观",
   "小白楼 · 与起士林同片区",
   "",
@@ -331,7 +331,7 @@ baths.push([
   "未确认浴缸",
   null,
   "magnew0 magnew2 magnew1 magnew3",
-  "12 月 24 日 · 暂定",
+  "12 月 24 日已订 · 25 日可续住",
   "位于五大道西侧，靠近贵州路。早上去民园广场或西开教堂都能步行，适合想节省住宿费、把预算留给平安夜晚餐的旅客。店名带民园广场，但酒店并不在广场门口。",
   "有住客肯定房间供暖和热水。若只在晚上回酒店休息，可以作为价格参照。",
   "豪华大床房面积跨度较大，个别住客反映空间紧凑。订前确认能否安排接近 30㎡ 的外窗房。平安夜拍完泰安道后建议打车。",
@@ -362,7 +362,7 @@ baths.forEach(
     k,
   ) => {
     const i = 29 + k;
-    if (omittedHotels.has(i)) return;
+    if (!tripHotels.has(i)) return;
     add(
       i,
       name,
@@ -407,7 +407,9 @@ for (const o of list.filter((o) => o.type === 4)) {
     }),
   };
 }
-const breakfasts = require("../src/data/breakfast.cjs");
+const breakfasts = require("../src/data/breakfast.cjs").filter(
+  ({ i, hotel }) => tripHotels.has(hotel) && ![38, 43].includes(i),
+);
 for (const {
   i,
   hotel,
@@ -422,56 +424,147 @@ for (const {
   list[i] = {
     i,
     name,
-    type: 5,
+    type: 1,
     title,
     addr,
     coord,
     p: proj(coord),
     ps: [],
-    tag: "从" + list[hotel].name + "出发",
+    url: details.sources[0][1],
+    tag: "早餐 · 从" + list[hotel].name + "出发",
     guide: [intro],
     breakfast: { hotel, ...details },
   };
 }
-const stations = [
+const station = [117.209262, 39.135387];
+list[45] = {
+  i: 45,
+  name: "天津站",
+  type: 5,
+  title: "天津站",
+  addr: "河北区新纬路 1 号 · 南进站口",
+  coord: station,
+  p: proj(station),
+  ps: [],
+  tag: "往返车站",
+  guide: [
+    "12 月 24 日抵达、26 日返程均为天津站。图钉标的是世纪钟一侧的南进站口；抵达时按站内出站指引走，返程按车票和现场指引进站。",
+  ],
+  url: "https://www.amap.com/place/B0FFFYK0YM",
+};
+// 图钉按高德底图标注取位，沿用同一 GCJ-02 投影。
+const optionalSights = [
   [
-    "天津站",
-    "河北区新纬路 1 号 · 南进站口",
-    [117.209262, 39.135387],
-    "B0FFFYK0YM",
-    "从世纪钟一侧去乘车，可先找南进站口。点位定在站口，不是世纪钟。",
+    48,
+    "古文化街",
+    "古文化街 · 津门故里（南口）",
+    "南开区古文化街 · 津门故里牌坊",
+    [117.193, 39.14263],
+    "天津市文旅局 · A 级景区",
+    "https://whly.tj.gov.cn/WSBSYZXBS4230/CXFW5394/AJJQCX8399/202101/t20210108_5294025.html",
+    "从南口牌坊进街，看看天后宫周边，再挑一两家年画或泥塑店，不必逛完整条商业街。",
+    "只建议 26 日返程宽松时加选；优先留足取行李与进站时间。",
+    [
+      "与前两天的洋楼街景不同，这一段适合看津门老街和民俗手艺，白天逛约 45–75 分钟。",
+      "在牌坊下留出招牌，用斜角拍老街屋檐；人多时别堵在门口。",
+      "不靠圣诞布置，有临时活动再按公告选看。",
+      "26 日白天，意风区午餐前",
+      "逛街不购票；场馆、体验以现场为准",
+      "逛街无需预约；入馆要求另查",
+      "街区、场馆和店铺时段不同，出发前复核",
+    ],
   ],
   [
-    "天津西站",
-    "红桥区西站前街 1 号 · 南广场",
-    [117.163439, 39.15621],
-    "B001616X03",
-    "点位定在南广场。到站后看铁路指示进站，不把测距当作检票预留时间。",
+    49,
+    "五大道公园",
+    "五大道公园",
+    "和平区南京路与成都道交口",
+    [117.20797, 39.11658],
+    "中新网 · 开放报道",
+    "https://www.tj.chinanews.com.cn/sp/2025-04-08/detail-iheqknei6590015.shtml",
+    "钟楼和英伦风建筑适合拍外景，不依赖当季装饰。",
+    "不是民园广场。和润园挑一处即可，不压缩安里甘和 12Stay 的拍照时间。",
+    [
+      "位于五大道北侧，和民园的环形拱廊是两种景致。顺路留 15–25 分钟看钟楼即可。",
+      "在步道上后退一点，把钟楼和人物一起拍进画面。",
+      "不为节庆装饰专程去，不把登楼当成必选。",
+      "24 日白天，留一段短停时间",
+      "地面外景为主；登楼及活动以公告为准",
+      "外景无需预约；登楼另查",
+      "以公园当日公告为准",
+    ],
   ],
   [
-    "天津南站",
-    "西青区张家窝镇 · 柳静路",
-    [117.0548028, 39.0560194],
-    "B0016113IJ",
-    "点位为站房参考，不代表开放入口。按 12306 与现场提示核对进站口，市区出发优先考虑地铁或打车。",
+    50,
+    "润园",
+    "润园 · 大理道 66 号",
+    "和平区大理道 66 号 · 孙震方旧居",
+    [117.20017, 39.10845],
+    "和平区政府 · 开放报道",
+    "https://www.tjhp.gov.cn/hpxw/tpxw/202408/t20240802_6690430.html",
+    "沿大理道散步时看看西班牙风格的老洋楼，历史展陈可按兴趣决定。",
+    "不为银杏专程跑；冬季叶况不作保证，园内若不开放就在街上看。",
+    [
+      "润园建于 1931 年，原为孙震方旧居。它适合替换一次茶歇，作为五大道白天的建筑备选。",
+      "先从街边拍红瓦和外墙线条，进院后再按现场规则取景。",
+      "看建筑而非节庆布景。",
+      "24 日白天，走大理道时顺路",
+      "街面外观不购票；入园展览以公告为准",
+      "看外观无需预约；入园前确认参观规则",
+      "出发前核实园区及展馆开放安排",
+    ],
   ],
 ];
-for (const [k, [name, addr, point, poi, intro]] of stations.entries()) {
-  const i = 45 + k,
-    coord = k === 2 ? c.wgs84togcj02(...point) : point;
-  list[i] = {
-    i,
-    name,
-    type: 6,
-    title: name,
-    addr,
-    coord,
-    p: proj(coord),
-    ps: [],
-    tag: "铁路出行",
-    guide: [intro],
-    url: "https://www.amap.com/place/" + poi,
-  };
+for (const [
+  i,
+  name,
+  title,
+  addr,
+  coord,
+  credit,
+  url,
+  good,
+  bad,
+  guide,
+] of optionalSights) {
+  assert(!list[i]);
+  add(i, name, 0, title, "自由加选", addr, "", credit, url, good, bad, coord);
+  list[i].guide = guide;
+}
+const food = require("../src/data/food.cjs");
+for (const {
+  i,
+  day,
+  name,
+  title,
+  tag = "天津味备选",
+  addr,
+  coord,
+  intro,
+  good,
+  bad,
+  sources,
+} of food) {
+  assert(
+    !list[i] && lines[day] && coord.every(Number.isFinite) && sources.length,
+  );
+  const [credit, url] = sources[0];
+  add(i, name, 1, title, tag, addr, "", credit, url, good, bad, coord);
+  Object.assign(list[i], { guide: [intro], food: { day, sources } });
+}
+const menus = require("../src/data/menus.cjs");
+const foodArt = require("../src/data/food-art.cjs");
+for (const o of list.filter((place) => place.type === 1)) {
+  const menu = menus[o.i];
+  assert(menu?.length >= 2 && menu.every(([name, details]) => name && details));
+  o.menu = menu.map(([name, details]) => [name, details]);
+  if (!o.ps.length) {
+    const image = "dish-" + o.i;
+    images[image] = foodArt(menu[0][2]);
+    o.ps = [image];
+    o.original = 1;
+    o.credit = menu[0][0] + " · 菜品插画，非门店实拍";
+  }
 }
 const routes = [[1, 2, 3, 4, 7, 8], ids[1], ids[2]].map((stops, i) => {
   let [label, times, start, end] = lines[i],
@@ -495,7 +588,13 @@ const routes = [[1, 2, 3, 4, 7, 8], ids[1], ids[2]].map((stops, i) => {
 const placesById = list.filter(Boolean);
 assert.equal(
   placesById.length,
-  29 + baths.length - omittedHotels.size + breakfasts.length + stations.length,
+  29 -
+    stays.length +
+    tripHotels.size +
+    breakfasts.length +
+    1 +
+    optionalSights.length +
+    food.length,
 );
 const data = { places: placesById, routes, images };
 f.writeFileSync(
@@ -504,7 +603,7 @@ f.writeFileSync(
 );
 f.writeFileSync(
   path.join(__dirname, "../src/generated/basemap.png"),
-  P.sync.write(base),
+  P.sync.write(base, { deflateStrategy: 0 }),
 );
 console.log(
   placesById.length + " places, " + Object.keys(images).length + " photos",

@@ -909,40 +909,11 @@ nav button:hover {
     font-size: 12px;
   }
 }
-.hotelTabs {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.hotelTabs button {
-  padding: 8px 14px;
-  border-radius: 12px;
-  background: #e6e9e2;
-  font-size: 14px;
-  font-weight: 600;
-}
-.hotelTabs [aria-pressed="true"] {
-  background: #164c40;
-  color: white;
-}
-#prep [data-room][hidden] {
-  display: none;
-}
 #feature .gold {
   margin-top: 10px;
 }
 .roommap span {
   pointer-events: none;
-}
-@media (max-width: 560px) {
-  .hotelTabs button {
-    font-size: 12px;
-    padding: 8px 4px;
-    flex: auto;
-  }
-  .hotelTabs {
-    gap: 3px;
-  }
 }
 #prep {
   position: fixed;
@@ -1017,10 +988,7 @@ nav button:hover {
 }
 .roommap img {
   position: absolute;
-  width: 109.1473%;
   max-width: none;
-  top: -27.551%;
-  left: -3.876%;
   filter: saturate(0.52);
 }
 .roommap button,
@@ -1303,19 +1271,6 @@ nav button:hover {
 #map {
   background: #f2efe7;
 }
-#overviewMap {
-  position: absolute;
-  left: -8200px;
-  top: -2700px;
-  width: 2460px;
-  height: 1980px;
-  transform-origin: top left;
-  transform: scale(5);
-  pointer-events: none;
-}
-#map[data-map-level="region"] .basemap {
-  visibility: hidden;
-}
 @media (max-width: 880px) {
   .pin:not(.hit, .sel) {
     scale: 0.7;
@@ -1377,6 +1332,9 @@ dialog img {
   gap: 11px;
   font-size: 14px;
   margin-bottom: 6px;
+}
+.menu dl {
+  grid-template-columns: minmax(88px, 1fr) 2fr;
 }
 .field dt {
   font-weight: 650;
